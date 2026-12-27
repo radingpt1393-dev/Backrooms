@@ -1,0 +1,42 @@
+
+name: Build Backrooms Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract Unity project
+        run: |
+          unzip -o EscapeTheBackroomsMobile_UnityProject.zip -d .
+          python3 - <<'PY'
+          p = "EscapeTheBackroomsMobile/Assets/EscapeBackrooms/Editor/BuildScript.cs"
+          s = open(p).read()
+          s = s.replace(
+              "public static void PerformBuild(){",
+              "public static void PerformBuild(){BackroomsProjectSetup.CreateScene();"
+          )
+          open(p, "w").write(s)
+          PY
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: EscapeTheBackroomsMobile
+          targetPlatform: Android
+          unityVersion: 2022.3.62f1
+          buildMethod: BuildScript.PerformBuild
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Backrooms-APK
+          path: EscapeTheBackroomsMobile/build/*.apk
